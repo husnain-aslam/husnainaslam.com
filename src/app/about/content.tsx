@@ -111,7 +111,7 @@ export function AboutContent() {
             >
               <div className="aspect-[4/5] rounded-2xl bg-muted border border-border overflow-hidden relative">
                 <Image
-                  src="/images/Husnain Passport Size picture.jpg"
+                  src="/images/husnain-aslam-portrait.jpg"
                   alt="Husnain Aslam"
                   fill
                   className="object-cover object-top"

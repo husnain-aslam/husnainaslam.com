@@ -40,7 +40,7 @@ export function CTA() {
               </Link>
             </Button>
             <Button asChild variant="secondary" size="lg">
-              <a href="mailto:husnain@husnainalslam.com">
+              <a href="mailto:husnain2010@gmail.com">
                 Send an Email
               </a>
             </Button>

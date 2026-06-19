@@ -7,7 +7,7 @@ export const siteConfig = {
   ogImage: "/og-image.jpg",
   links: {
     linkedin: "https://linkedin.com/in/husnainalslam",
-    email: "mailto:husnain@husnainalslam.com",
+    email: "mailto:husnain2010@gmail.com",
     whatsapp: "https://wa.me/923001234567",
     calendly: "https://calendly.com/husnainalslam",
   },

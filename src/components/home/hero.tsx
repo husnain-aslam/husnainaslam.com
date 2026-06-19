@@ -76,7 +76,7 @@ export function Hero() {
             <div className="relative">
               <div className="aspect-[3/4] rounded-2xl bg-muted border border-border overflow-hidden relative">
                 <Image
-                  src="/images/husnain_aslam_display_picture.jfif"
+                  src="/images/husnain-aslam.jpg"
                   alt="Husnain Aslam — CTO & Product Architect"
                   fill
                   className="object-cover object-top"

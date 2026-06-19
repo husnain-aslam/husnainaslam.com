@@ -20,7 +20,7 @@ const contactChannels = [
   {
     icon: Mail,
     label: "Email",
-    description: "husnain@husnainalslam.com",
+    description: "husnain2010@gmail.com",
     href: siteConfig.links.email,
     external: false,
   },
