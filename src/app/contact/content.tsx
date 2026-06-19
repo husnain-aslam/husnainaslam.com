@@ -1,13 +1,29 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowRight, ArrowUpRight, Mail, MessageSquare, Calendar, ExternalLink } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Mail,
+  MessageSquare,
+  Calendar,
+  ExternalLink,
+  Loader2,
+  AlertCircle,
+} from "lucide-react";
+import emailjs from "@emailjs/browser";
+import ReCAPTCHA from "react-google-recaptcha";
 import { Section } from "@/components/shared/section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { siteConfig } from "@/lib/constants";
+
+const EMAILJS_SERVICE_ID = process.env.NEXT_PUBLIC_EMAILJS_SERVICE_ID!;
+const EMAILJS_TEMPLATE_ID = process.env.NEXT_PUBLIC_EMAILJS_TEMPLATE_ID!;
+const EMAILJS_PUBLIC_KEY = process.env.NEXT_PUBLIC_EMAILJS_PUBLIC_KEY!;
+const RECAPTCHA_SITE_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY!;
 
 const contactChannels = [
   {
@@ -40,12 +56,50 @@ const contactChannels = [
   },
 ];
 
-export function ContactContent() {
-  const [submitted, setSubmitted] = useState(false);
+type FormStatus = "idle" | "sending" | "sent" | "error";
 
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+export function ContactContent() {
+  const formRef = useRef<HTMLFormElement>(null);
+  const recaptchaRef = useRef<ReCAPTCHA>(null);
+  const [status, setStatus] = useState<FormStatus>("idle");
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setSubmitted(true);
+
+    if (!captchaToken) {
+      setErrorMessage("Please complete the CAPTCHA verification.");
+      return;
+    }
+
+    if (!formRef.current) return;
+
+    setStatus("sending");
+    setErrorMessage("");
+
+    try {
+      await emailjs.sendForm(
+        EMAILJS_SERVICE_ID,
+        EMAILJS_TEMPLATE_ID,
+        formRef.current,
+        EMAILJS_PUBLIC_KEY
+      );
+      setStatus("sent");
+      formRef.current.reset();
+      recaptchaRef.current?.reset();
+      setCaptchaToken(null);
+    } catch {
+      setStatus("error");
+      setErrorMessage(
+        "Something went wrong sending your message. Please try again or email me directly."
+      );
+    }
+  }
+
+  function handleCaptchaChange(token: string | null) {
+    setCaptchaToken(token);
+    if (token) setErrorMessage("");
   }
 
   return (
@@ -93,7 +147,7 @@ export function ContactContent() {
               Send a Message
             </h2>
 
-            {submitted ? (
+            {status === "sent" ? (
               <motion.div
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -103,24 +157,43 @@ export function ContactContent() {
                   <Mail className="h-5 w-5 text-muted-foreground" />
                 </div>
                 <h3 className="text-xl font-semibold tracking-tight mb-2">Message sent</h3>
-                <p className="text-sm text-muted-foreground">
+                <p className="text-sm text-muted-foreground mb-6">
                   Thank you for reaching out. I will get back to you within 24 hours.
                 </p>
+                <Button
+                  variant="secondary"
+                  onClick={() => setStatus("idle")}
+                >
+                  Send Another Message
+                </Button>
               </motion.div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-6">
+              <form ref={formRef} onSubmit={handleSubmit} className="space-y-6">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                   <div>
                     <label htmlFor="name" className="block text-sm font-medium mb-2">
                       Name
                     </label>
-                    <Input id="name" name="name" placeholder="Your name" required />
+                    <Input
+                      id="name"
+                      name="from_name"
+                      placeholder="Your name"
+                      required
+                      disabled={status === "sending"}
+                    />
                   </div>
                   <div>
                     <label htmlFor="email" className="block text-sm font-medium mb-2">
                       Email
                     </label>
-                    <Input id="email" name="email" type="email" placeholder="you@company.com" required />
+                    <Input
+                      id="email"
+                      name="reply_to"
+                      type="email"
+                      placeholder="you@company.com"
+                      required
+                      disabled={status === "sending"}
+                    />
                   </div>
                 </div>
 
@@ -128,14 +201,25 @@ export function ContactContent() {
                   <label htmlFor="company" className="block text-sm font-medium mb-2">
                     Company
                   </label>
-                  <Input id="company" name="company" placeholder="Your company (optional)" />
+                  <Input
+                    id="company"
+                    name="company"
+                    placeholder="Your company (optional)"
+                    disabled={status === "sending"}
+                  />
                 </div>
 
                 <div>
                   <label htmlFor="subject" className="block text-sm font-medium mb-2">
                     How can I help?
                   </label>
-                  <Input id="subject" name="subject" placeholder="Brief description of what you need" required />
+                  <Input
+                    id="subject"
+                    name="subject"
+                    placeholder="Brief description of what you need"
+                    required
+                    disabled={status === "sending"}
+                  />
                 </div>
 
                 <div>
@@ -147,12 +231,50 @@ export function ContactContent() {
                     name="message"
                     placeholder="Tell me about your project, timeline, and any specific challenges you are facing..."
                     required
+                    disabled={status === "sending"}
                   />
                 </div>
 
-                <Button type="submit" size="lg" className="w-full sm:w-auto">
-                  Send Message
-                  <ArrowRight className="ml-2 h-4 w-4" />
+                {/* reCAPTCHA */}
+                <div>
+                  <ReCAPTCHA
+                    ref={recaptchaRef}
+                    sitekey={RECAPTCHA_SITE_KEY}
+                    onChange={handleCaptchaChange}
+                    onExpired={() => setCaptchaToken(null)}
+                    theme="dark"
+                  />
+                </div>
+
+                {/* Error message */}
+                {errorMessage && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="flex items-start gap-2.5 p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-sm text-red-400"
+                  >
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                    {errorMessage}
+                  </motion.div>
+                )}
+
+                <Button
+                  type="submit"
+                  size="lg"
+                  className="w-full sm:w-auto"
+                  disabled={status === "sending"}
+                >
+                  {status === "sending" ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Sending...
+                    </>
+                  ) : (
+                    <>
+                      Send Message
+                      <ArrowRight className="ml-2 h-4 w-4" />
+                    </>
+                  )}
                 </Button>
               </form>
             )}
